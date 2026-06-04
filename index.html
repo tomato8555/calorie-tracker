@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>カロリー手帳</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0f0f13; color: #e8e6e0; font-family: Georgia, serif; min-height: 100vh; }
+
+  .header { background: linear-gradient(135deg, #1a1a24, #12121a); border-bottom: 1px solid #2a2a38; padding: 20px 24px 0; }
+  .header h1 { font-size: 22px; color: #f0ebe0; margin-bottom: 4px; }
+  .header p { font-size: 12px; color: #888; letter-spacing: 0.1em; margin-bottom: 16px; }
+  .tabs { display: flex; }
+  .tab { flex: 1; padding: 10px 4px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-size: 12px; letter-spacing: 0.05em; color: #888; transition: all 0.2s; }
+  .tab.active { color: #f0c060; border-bottom-color: #f0c060; }
+
+  .content { max-width: 480px; margin: 0 auto; padding: 20px 16px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .date-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .nav-btn { background: #1e1e2a; border: 1px solid #333; color: #ccc; padding: 6px 14px; border-radius: 8px; cursor: pointer; font-size: 16px; }
+  .date-label { text-align: center; }
+  .date-label .date { font-size: 14px; color: #f0c060; letter-spacing: 0.1em; }
+  .date-label .today { font-size: 10px; color: #666; margin-top: 2px; }
+
+  .card { background: #1a1a24; border: 1px solid #2a2a38; border-radius: 16px; padding: 16px; margin-bottom: 20px; }
+  .card-label { font-size: 11px; color: #888; letter-spacing: 0.1em; margin-bottom: 12px; }
+
+  .summary { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 12px; }
+  .summary .total-num { font-size: 36px; font-weight: 700; line-height: 1; }
+  .summary .unit { font-size: 12px; color: #666; }
+  .summary .goal-num { font-size: 20px; color: #aaa; }
+  .summary .remain { font-size: 12px; }
+  .progress-bar { height: 6px; background: #2a2a38; border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+
+  select, input[type=text], input[type=number] {
+    background: #12121a; border: 1px solid #333; border-radius: 8px;
+    color: #e8e6e0; font-size: 14px; outline: none; padding: 10px 12px;
+  }
+  select { width: 100%; margin-bottom: 10px; }
+  .qty-row { display: flex; gap: 8px; }
+  .qty-box { display: flex; align-items: center; gap: 8px; flex: 1; background: #12121a; border: 1px solid #333; border-radius: 8px; padding: 8px 12px; }
+  .qty-box span { font-size: 12px; color: #666; }
+  .qty-box input { width: 60px; background: none; border: none; color: #e8e6e0; font-size: 14px; outline: none; }
+  .btn-primary { padding: 10px 20px; background: #f0c060; border: none; border-radius: 8px; color: #0f0f13; font-weight: 700; font-size: 14px; cursor: pointer; }
+  .btn-sm { padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 11px; border: 1px solid #333; background: none; color: #888; }
+  .btn-danger { border-color: #3a2020; color: #ff4d4d; }
+  .btn-success { background: #4ade80; border: none; color: #0f0f13; font-weight: 700; padding: 6px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+  .btn-cancel { background: #2a2a38; border: none; color: #ccc; padding: 6px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+  .btn-remove { background: none; border: none; color: #555; cursor: pointer; font-size: 18px; padding: 0 4px; }
+
+  .entry-list { display: flex; flex-direction: column; gap: 8px; }
+  .entry-item { display: flex; align-items: center; background: #1a1a24; border: 1px solid #2a2a38; border-radius: 10px; padding: 12px 14px; }
+  .entry-name { font-size: 14px; }
+  .entry-qty { font-size: 12px; color: #666; margin-top: 2px; }
+  .entry-cal { font-size: 16px; font-weight: 700; color: #f0c060; margin-right: 12px; }
+  .empty { text-align: center; padding: 32px 0; color: #444; font-size: 14px; }
+
+  /* Calendar */
+  .cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .cal-month { font-size: 16px; color: #f0c060; letter-spacing: 0.05em; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-bottom: 8px; }
+  .cal-dow { text-align: center; font-size: 11px; padding: 4px 0; }
+  .cal-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .cal-day { background: #1a1a24; border: 1px solid #2a2a38; border-radius: 8px; padding: 8px 4px; cursor: pointer; text-align: center; }
+  .cal-day.today { border-color: #f0c060; }
+  .cal-day.selected { background: #2a2a3a; border-color: #555; }
+  .cal-day .day-num { font-size: 13px; color: #ccc; }
+  .cal-day.today .day-num { color: #f0c060; font-weight: 700; }
+  .cal-day .day-cal { font-size: 9px; margin-top: 2px; }
+  .cal-day .day-bar-bg { height: 3px; background: #2a2a38; border-radius: 2px; margin-top: 2px; overflow: hidden; }
+  .cal-day .day-bar-fill { height: 100%; border-radius: 2px; }
+  .legend { margin-top: 20px; background: #1a1a24; border: 1px solid #2a2a38; border-radius: 12px; padding: 16px; }
+  .legend-label { font-size: 11px; color: #888; margin-bottom: 8px; letter-spacing: 0.1em; }
+  .legend-items { display: flex; gap: 16px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #888; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+
+  /* Manage */
+  .food-item { background: #1a1a24; border: 1px solid #2a2a38; border-radius: 10px; padding: 12px 14px; margin-bottom: 6px; }
+  .food-row { display: flex; align-items: center; }
+  .food-name { font-size: 14px; }
+  .food-cal { font-size: 12px; color: #f0c060; margin-top: 2px; }
+  .edit-row { display: flex; gap: 6px; align-items: center; }
+  .edit-row input { padding: 6px 8px; font-size: 13px; }
+  .section-label { font-size: 11px; color: #888; letter-spacing: 0.1em; margin-bottom: 10px; }
+  .add-food-row { display: flex; gap: 8px; }
+  .add-food-row input { flex: 1; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🍽 カロリー手帳</h1>
+  <p>CALORIE JOURNAL</p>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('log')">記録</button>
+    <button class="tab" onclick="switchTab('calendar')">カレンダー</button>
+    <button class="tab" onclick="switchTab('manage')">食品管理</button>
+  </div>
+</div>
+
+<div class="content">
+
+  <!-- LOG -->
+  <div id="panel-log" class="panel active">
+    <div class="date-nav">
+      <button class="nav-btn" onclick="changeDate(-1)">‹</button>
+      <div class="date-label">
+        <div class="date" id="date-display"></div>
+        <div class="today" id="today-label"></div>
+      </div>
+      <button class="nav-btn" onclick="changeDate(1)">›</button>
+    </div>
+
+    <div class="card" style="padding:20px">
+      <div class="summary">
+        <div>
+          <div style="font-size:11px;color:#666;letter-spacing:0.1em;margin-bottom:4px">本日の合計</div>
+          <div class="total-num" id="total-cal">0</div>
+          <div class="unit">kcal</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:11px;color:#666;letter-spacing:0.1em;margin-bottom:4px">目標</div>
+          <div class="goal-num">2,000 kcal</div>
+          <div class="remain" id="remain-text"></div>
+        </div>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">食べ物を追加</div>
+      <select id="food-select"><option value="">食べ物を選択...</option></select>
+      <div class="qty-row">
+        <div class="qty-box">
+          <span>量</span>
+          <input type="number" id="qty-input" value="1" min="0.1" step="0.1">
+          <span>人前</span>
+        </div>
+        <button class="btn-primary" onclick="addEntry()">追加</button>
+      </div>
+    </div>
+
+    <div id="entry-list"></div>
+  </div>
+
+  <!-- CALENDAR -->
+  <div id="panel-calendar" class="panel">
+    <div class="cal-header">
+      <button class="nav-btn" onclick="changeMonth(-1)">‹</button>
+      <div class="cal-month" id="cal-month-label"></div>
+      <button class="nav-btn" onclick="changeMonth(1)">›</button>
+    </div>
+    <div class="cal-grid" id="cal-dow"></div>
+    <div class="cal-days" id="cal-days"></div>
+    <div class="legend">
+      <div class="legend-label">凡例</div>
+      <div class="legend-items">
+        <div class="legend-item"><div class="legend-dot" style="background:#4ade80"></div>80%未満</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#ffaa00"></div>80〜100%</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#ff4d4d"></div>超過</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MANAGE -->
+  <div id="panel-manage" class="panel">
+    <div class="card">
+      <div class="card-label">新しい食品を追加</div>
+      <input type="text" id="new-food-name" placeholder="食品名" style="width:100%;margin-bottom:8px">
+      <div class="add-food-row">
+        <input type="number" id="new-food-cal" placeholder="カロリー (kcal)">
+        <button class="btn-primary" onclick="addFood()">追加</button>
+      </div>
+    </div>
+    <div class="section-label" id="food-count"></div>
+    <div id="food-list"></div>
+  </div>
+
+</div>
+
+<script>
+const GOAL = 2000;
+const DAYS = ["日","月","火","水","木","金","土"];
+
+let state = {
+  currentDate: todayStr(),
+  calYear: new Date().getFullYear(),
+  calMonth: new Date().getMonth(),
+  foods: [
+    {id:1, name:"白米（1膳）", calories:252},
+    {id:2, name:"食パン（1枚）", calories:158},
+    {id:3, name:"卵（1個）", calories:76},
+    {id:4, name:"鶏むね肉（100g）", calories:116},
+    {id:5, name:"サーモン（100g）", calories:138},
+    {id:6, name:"バナナ（1本）", calories:86},
+    {id:7, name:"リンゴ（1個）", calories:54},
+    {id:8, name:"牛乳（200ml）", calories:122},
+    {id:9, name:"コーヒー（ブラック）", calories:4},
+    {id:10, name:"ラーメン（1杯）", calories:450},
+  ],
+  records: {},
+  tab: "log"
+};
+
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+}
+function pad(n){ return String(n).padStart(2,"0"); }
+function dateStr(y,m,d){ return `${y}-${pad(m+1)}-${pad(d)}`; }
+
+function save() {
+  try { localStorage.setItem("calorie-tracker", JSON.stringify({foods:state.foods, records:state.records})); } catch(e){}
+}
+function load() {
+  try {
+    const d = localStorage.getItem("calorie-tracker");
+    if(d){ const p=JSON.parse(d); if(p.foods) state.foods=p.foods; if(p.records) state.records=p.records; }
+  } catch(e){}
+}
+
+function dayCalories(dateStr) {
+  return (state.records[dateStr]||[]).reduce((s,e)=>s+e.calories*e.qty, 0);
+}
+
+function calColor(cal) {
+  if(!cal) return "#333";
+  const r = cal/GOAL;
+  return r>1?"#ff4d4d":r>0.8?"#ffaa00":"#4ade80";
+}
+
+// TAB
+function switchTab(tab) {
+  state.tab = tab;
+  document.querySelectorAll(".tab").forEach((t,i)=>{
+    t.classList.toggle("active", ["log","calendar","manage"][i]===tab);
+  });
+  document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));
+  document.getElementById("panel-"+tab).classList.add("active");
+  if(tab==="calendar") renderCalendar();
+  if(tab==="manage") renderManage();
+}
+
+// DATE NAV
+function changeDate(d) {
+  const dt = new Date(state.currentDate+"T00:00:00");
+  dt.setDate(dt.getDate()+d);
+  state.currentDate = `${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())}`;
+  renderLog();
+}
+
+// LOG
+function renderLog() {
+  const dt = new Date(state.currentDate+"T00:00:00");
+  document.getElementById("date-display").textContent =
+    dt.toLocaleDateString("ja-JP",{year:"numeric",month:"long",day:"numeric",weekday:"short"});
+  document.getElementById("today-label").textContent = state.currentDate===todayStr()?"TODAY":"";
+
+  const total = dayCalories(state.currentDate);
+  const color = calColor(total);
+  document.getElementById("total-cal").textContent = total.toLocaleString();
+  document.getElementById("total-cal").style.color = color;
+  const remain = GOAL - total;
+  const rt = document.getElementById("remain-text");
+  rt.textContent = remain<0 ? `+${(-remain).toLocaleString()} over` : `あと ${remain.toLocaleString()} kcal`;
+  rt.style.color = remain<0?"#ff4d4d":"#4ade80";
+  const pct = Math.min(total/GOAL*100,100);
+  const pf = document.getElementById("progress-fill");
+  pf.style.width = pct+"%";
+  pf.style.background = color;
+
+  // select
+  const sel = document.getElementById("food-select");
+  sel.innerHTML = '<option value="">食べ物を選択...</option>';
+  state.foods.forEach(f=>{
+    const o = document.createElement("option");
+    o.value = f.id;
+    o.textContent = `${f.name}（${f.calories} kcal）`;
+    sel.appendChild(o);
+  });
+
+  // entries
+  const entries = state.records[state.currentDate]||[];
+  const el = document.getElementById("entry-list");
+  if(!entries.length){
+    el.innerHTML = '<div class="empty">まだ記録がありません</div>';
+    return;
+  }
+  el.innerHTML = '<div class="section-label" style="margin-bottom:8px">食事記録</div>';
+  entries.forEach(e=>{
+    const div = document.createElement("div");
+    div.className = "entry-item";
+    div.innerHTML = `
+      <div style="flex:1">
+        <div class="entry-name">${e.name}</div>
+        <div class="entry-qty">${e.qty} 人前</div>
+      </div>
+      <div class="entry-cal">${(e.calories*e.qty).toLocaleString()} kcal</div>
+      <button class="btn-remove" onclick="removeEntry(${e.id})">×</button>`;
+    el.appendChild(div);
+  });
+}
+
+function addEntry() {
+  const sel = document.getElementById("food-select");
+  const id = parseInt(sel.value);
+  if(!id) return;
+  const food = state.foods.find(f=>f.id===id);
+  if(!food) return;
+  const qty = parseFloat(document.getElementById("qty-input").value)||1;
+  const entry = {id:Date.now(), name:food.name, calories:food.calories, qty};
+  if(!state.records[state.currentDate]) state.records[state.currentDate]=[];
+  state.records[state.currentDate].push(entry);
+  sel.value="";
+  document.getElementById("qty-input").value="1";
+  save(); renderLog();
+}
+
+function removeEntry(id) {
+  state.records[state.currentDate] = (state.records[state.currentDate]||[]).filter(e=>e.id!==id);
+  save(); renderLog();
+}
+
+// CALENDAR
+function changeMonth(d) {
+  const dt = new Date(state.calYear, state.calMonth+d);
+  state.calYear = dt.getFullYear();
+  state.calMonth = dt.getMonth();
+  renderCalendar();
+}
+
+function renderCalendar() {
+  const {calYear:y, calMonth:m} = state;
+  document.getElementById("cal-month-label").textContent = `${y}年 ${m+1}月`;
+
+  const dowEl = document.getElementById("cal-dow");
+  dowEl.innerHTML="";
+  DAYS.forEach((d,i)=>{
+    const div=document.createElement("div");
+    div.className="cal-dow";
+    div.textContent=d;
+    div.style.color=i===0?"#ff6b6b":i===6?"#6baaff":"#666";
+    dowEl.appendChild(div);
+  });
+
+  const daysEl = document.getElementById("cal-days");
+  daysEl.innerHTML="";
+  const firstDow = new Date(y,m,1).getDay();
+  const daysInMonth = new Date(y,m+1,0).getDate();
+
+  for(let i=0;i<firstDow;i++){
+    daysEl.appendChild(document.createElement("div"));
+  }
+  for(let d=1;d<=daysInMonth;d++){
+    const ds = dateStr(y,m,d);
+    const cal = dayCalories(ds);
+    const isToday = ds===todayStr();
+    const isSelected = ds===state.currentDate;
+    const dow = (firstDow+d-1)%7;
+    const color = calColor(cal);
+    const div = document.createElement("div");
+    div.className="cal-day"+(isToday?" today":"")+(isSelected?" selected":"");
+    let html = `<div class="day-num" style="color:${isToday?"#f0c060":dow===0?"#ff6b6b":dow===6?"#6baaff":"#ccc"};font-weight:${isToday?700:400}">${d}</div>`;
+    if(cal>0){
+      const pct=Math.min(cal/GOAL*100,100);
+      html+=`<div class="day-cal" style="color:${color}">${cal.toLocaleString()}</div>
+             <div class="day-bar-bg"><div class="day-bar-fill" style="width:${pct}%;background:${color}"></div></div>`;
+    }
+    div.innerHTML=html;
+    div.onclick=()=>{ state.currentDate=ds; switchTab("log"); renderLog(); };
+    daysEl.appendChild(div);
+  }
+}
+
+// MANAGE
+function renderManage() {
+  document.getElementById("food-count").textContent=`食品リスト（${state.foods.length}件）`;
+  const fl = document.getElementById("food-list");
+  fl.innerHTML="";
+  state.foods.forEach(f=>{
+    const div=document.createElement("div");
+    div.className="food-item";
+    div.id=`food-${f.id}`;
+    div.innerHTML=`
+      <div class="food-row">
+        <div style="flex:1">
+          <div class="food-name">${f.name}</div>
+          <div class="food-cal">${f.calories} kcal</div>
+        </div>
+        <button class="btn-sm" onclick="startEdit(${f.id})" style="margin-right:6px">編集</button>
+        <button class="btn-sm btn-danger" onclick="deleteFood(${f.id})">削除</button>
+      </div>`;
+    fl.appendChild(div);
+  });
+}
+
+function startEdit(id) {
+  const food = state.foods.find(f=>f.id===id);
+  const div = document.getElementById(`food-${id}`);
+  div.innerHTML=`
+    <div class="edit-row">
+      <input type="text" id="edit-name-${id}" value="${food.name}" style="flex:2">
+      <input type="number" id="edit-cal-${id}" value="${food.calories}" style="flex:1">
+      <button class="btn-success" onclick="saveEdit(${id})">保存</button>
+      <button class="btn-cancel" onclick="renderManage()">取消</button>
+    </div>`;
+}
+
+function saveEdit(id) {
+  const name = document.getElementById(`edit-name-${id}`).value.trim();
+  const cal = parseInt(document.getElementById(`edit-cal-${id}`).value);
+  if(!name||!cal) return;
+  state.foods = state.foods.map(f=>f.id===id?{...f,name,calories:cal}:f);
+  save(); renderManage();
+}
+
+function deleteFood(id) {
+  state.foods = state.foods.filter(f=>f.id!==id);
+  save(); renderManage();
+}
+
+function addFood() {
+  const name = document.getElementById("new-food-name").value.trim();
+  const cal = parseInt(document.getElementById("new-food-cal").value);
+  if(!name||!cal) return;
+  state.foods.push({id:Date.now(), name, calories:cal});
+  document.getElementById("new-food-name").value="";
+  document.getElementById("new-food-cal").value="";
+  save(); renderManage();
+}
+
+// INIT
+load();
+renderLog();
+</script>
+</body>
+</html>
